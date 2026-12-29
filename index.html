@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="es-AR"><head><meta charset="utf-8">
+<title>Prueba de lectura de facturas</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1c0d0e);--ink:light-dark(#1d1112,#fbeeee);--sua:light-dark(#6a5556,#cbb0b1);--rojo:#c8141b;--campo:light-dark(#fbeaea,#34191b);--lin:light-dark(#e6cfd0,#54303a);--ok:light-dark(#0c6b3a,#6fd69c);--mal:light-dark(#8a4b00,#ffc37a);--link:light-dark(#a80f15,#ff9a9d)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:700;line-height:1.1;margin:0}h1{font-size:32px}h2{font-size:25px}h3{font-size:20px;margin-top:26px}
+header{background:var(--rojo);color:#fff;padding:18px 16px 14px}header p{margin:6px 0 0;max-width:60ch}
+.an{max-width:720px;margin:auto}main{padding:0 16px 48px}section{padding-top:24px}[hidden]{display:none!important}
+button,.bt{font:600 16px system-ui,sans-serif;min-height:48px;padding:10px 18px;border-radius:8px;border:2px solid var(--rojo);background:var(--rojo);color:#fff;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-align:center}
+.sec{background:transparent;color:var(--link);border-color:var(--lin)}button:disabled,.bt.no{opacity:.5;pointer-events:none}
+button:focus-visible,.bt:focus-within,input:focus-visible{outline:3px solid #2f7de1;outline-offset:2px}
+.fila{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}.fila>*{flex:1 1 140px}
+input[type=text]{font:16px system-ui,sans-serif;min-height:48px;width:100%;padding:10px 12px;border:2px solid var(--lin);border-radius:8px;background:var(--bg);color:var(--ink)}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}label.tx{display:block;font-weight:600;font-size:14px}
+progress{width:100%;height:12px;accent-color:var(--rojo);margin-top:14px}.sua{color:var(--sua)}.ok{color:var(--ok);font-weight:600}.mal{color:var(--mal);font-weight:600}p{margin:10px 0 0}
+.ren{border-top:1px solid var(--lin);padding:14px 0}.ren canvas{display:block;width:100%;height:auto;border-radius:4px;background:#ddd;margin-bottom:4px}
+.dat{display:grid;grid-template-columns:repeat(3,auto);gap:2px 14px;margin:8px 0 0;font-variant-numeric:tabular-nums}.dat div:first-child{grid-column:1/-1}.dat small{display:block;color:var(--sua);font-size:13px;line-height:1.2}.dat b{font-size:19px;overflow-wrap:anywhere}.dat .d b{background:var(--campo);color:var(--mal);padding:0 5px;border-radius:4px}
+.ren .fila button{min-height:44px;padding:6px 12px}.ed{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}.ed label:first-child{grid-column:1/-1}
+ul{list-style:none;margin:12px 0 0;padding:0}li{border-top:1px solid var(--lin);padding:12px 0}li small{color:var(--sua);display:block;font-size:14px}
+</style></head><body>
+<header><div class="an"><h1>Prueba de lectura de facturas</h1><p>Sacale una foto a una factura. La página lee los productos y te marca lo que hay que revisar.</p></div></header>
+<main class="an">
+<section><div class="fila"><label class="bt no" id="b1">Sacar la foto<input type="file" id="camara" accept="image/*" capture="environment" disabled></label><label class="bt sec no" id="b2">Elegir una foto<input type="file" id="galeria" accept="image/*" disabled></label></div>
+<p>La hoja plana y sola, con los cuatro bordes a la vista. Sacá la foto <b>antes de marcarla</b>.</p>
+<progress id="barra" max="1" value="0"></progress><p id="aviso" role="status">Preparando el lector…</p></section>
+<section id="res" hidden><h2 id="tit"></h2><p id="sum"></p><p id="cab" class="sua"></p><p id="alerta" class="mal" hidden></p>
+<div id="cuantos"><p><b id="preg"></b></p><div class="fila"><button id="si">Sí</button><button id="no" class="sec">No</button></div><div id="real" class="fila" hidden><label class="tx">¿Cuántos tiene?<input type="text" id="nreal" inputmode="numeric" autocomplete="off"></label></div></div>
+<div id="g1"><h3>Para revisar</h3><p class="sua">Compará cada dato con el papel.</p><div id="l1"></div></div>
+<div id="g2"><h3>Leídos sin dudas</h3><p class="sua">Mirá también estos. Si acá hay un error, es el más importante: la página no se dio cuenta.</p><div id="l2"></div></div>
+<label class="tx" style="margin-top:22px" for="prov">¿De qué proveedor es?</label><input type="text" id="prov" autocomplete="off" maxlength="60">
+<div class="fila"><button id="fin">Terminé de revisar</button><button id="tirar" class="sec">Descartar</button></div><p id="falta" class="mal" role="status"></p></section>
+<section><h2 id="th">Todavía no probaste ninguna</h2><p class="sua">Probá con cinco facturas distintas. Al final tocá «Compartir resultados». La página no envía ni guarda las fotos.</p><div class="fila"><button id="compartir" hidden>Compartir resultados</button><button id="borrar" class="sec" hidden>Borrar todo</button></div><ul id="hist"></ul></section>
+</main>
+<script>{
+const $=i=>document.getElementById(i),K='facturas-v1',nota=t=>$('aviso').textContent=t;let tr=null,listo=false,fa=null,foto=null,inicio=0,H=[],ocupado=false;try{H=JSON.parse(localStorage.getItem(K))||[]}catch{}
+const plata=c=>c==null?'—':'$ '+(c/100).toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const aCent=t=>{t=t.replace(/[^\d.,]/g,'');if(!t)return null;const m=t.match(/^(.*?)(?:[.,](\d{1,2}))?$/);return +(m[1].replace(/\D/g,'')||0)*100+ +((m[2]||'0').padEnd(2,'0'))};
+const activar=v=>{for(const i of['camara','galeria'])$(i).disabled=!v;for(const i of['b1','b2'])$(i).classList.toggle('no',!v)};
+const guardar=()=>{try{localStorage.setItem(K,JSON.stringify(H))}catch{}};
+function falla(d,e){ocupado=false;$('barra').hidden=true;H.push({hora:Date.now(),error:d+': '+e});guardar();historia();if(tr){tr.terminate();tr=null}}
+// El lector se cierra después de cada foto y se vuelve a abrir solo cuando hace falta: así no ocupa memoria.
+function abrir(){listo=false;tr=new Worker('trabajador.js?v=1',{type:'module'});tr.onerror=e=>{nota('El lector no anda en este navegador. Probá con Safari o Chrome actualizados.');activar(false);falla('lector',e.message||'no cargó')};
+ tr.onmessage=({data:m})=>{if(m.preparando!==undefined&&!ocupado){$('barra').hidden=false;$('barra').value=m.preparando;nota('Preparando el lector… '+Math.round(m.preparando*100)+' %. La primera vez tarda más: conviene usar wifi.')}
+  if(m.listo){listo=true;if(!ocupado){$('barra').hidden=true;nota('Listo. Ya podés sacar la foto.');activar(true)}}
+  if(m.paso){$('barra').value=m.p;nota(m.paso+' No cierres la página.')}
+  if(m.error){nota(m.donde==='carga'?'No pude preparar el lector. Revisá la conexión y volvé a abrir la página.':'No pude leer esa foto. Probá con otra.');falla(m.donde,m.error);if(m.donde!=='carga')activar(true)}
+  if(m.factura){ocupado=false;$('barra').hidden=true;tr.terminate();tr=null;activar(true);mostrar(m.factura,m.im)}}}
+async function leer(f){if(!f)return;if(fa&&!confirm('Todavía no terminaste de revisar la anterior. ¿Leer otra?'))return;fa=null;$('res').hidden=true;activar(false);ocupado=true;$('barra').hidden=false;$('barra').value=.02;nota('Abriendo la foto…');inicio=performance.now();
+ try{const b=await createImageBitmap(f),k=Math.min(1,3000/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=Math.round(b.width*k);c.height=Math.round(b.height*k);const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(b,0,0,c.width,c.height);foto={tamano:b.width+'x'+b.height};b.close&&b.close();const d=x.getImageData(0,0,c.width,c.height);c.width=c.height=1;if(!tr)abrir();tr.postMessage({data:d.data,w:d.width,h:d.height},[d.data.buffer])}
+ catch(e){nota('No pude abrir esa foto. Probá con otra.');falla('foto',String(e&&e.message||e).slice(0,160));activar(true)}}
+for(const i of['camara','galeria'])$(i).onchange=e=>{const f=e.target.files[0];e.target.value='';leer(f)};
+// Recorta el renglón del papel en dos partes, para que se lea bien en la pantalla del celular.
+function tira(im,c){if(c.sinCodigo)c.x0=Math.max(0,c.x0-c.h*8);const mi=(c.x0+c.x1)/2,P=[];for(const[a,b]of[[c.x0-c.h*.4,mi+c.h],[mi-c.h,c.x1+c.h*.4]]){let q=c.puntos.filter(p=>p[0]>=a-c.h&&p[0]<=b+c.h);if(q.length<2)q=c.puntos;const n=q.length,mx=q.reduce((s,p)=>s+p[0],0)/n,my=q.reduce((s,p)=>s+p[1],0)/n;let xy=0,xx=0;for(const p of q){xy+=(p[0]-mx)*(p[1]-my);xx+=(p[0]-mx)**2}const an=Math.atan(xx?xy/xx:0),cx=(a+b)/2,cy=my+Math.tan(an)*(cx-mx),al=c.h*1.5,e=Math.min(3,760/(b-a)),v=document.createElement('canvas');v.width=(b-a)*e;v.height=al*e;const x=v.getContext('2d');x.imageSmoothingQuality='high';x.translate(v.width/2,v.height/2);x.rotate(-an);x.scale(e,e);x.drawImage(im,-cx,-cy);P.push(v)}return P}
+const dato=(n,v,d)=>{const x=document.createElement('div'),s=document.createElement('small'),b=document.createElement('b');s.textContent=n;b.textContent=v===''||v==null?'no se leyó':v;if(d)x.className='d';x.append(s,b);return x};
+function renglon(x){const r=document.createElement('div');r.className='ren';const dib=()=>{const g=document.createElement('div'),D=x.visto?[]:x.dudas,f=document.createElement('div'),b=document.createElement('button');g.className='dat';
+  g.append(dato('Código',x.codigo,D.includes('codigo')),dato('Cantidad',x.cantidad,D.includes('cuenta')||D.includes('cantidad')),dato('Precio',plata(x.unitario),D.includes('cuenta')||D.includes('importe')),dato('Importe',plata(x.importe),D.includes('cuenta')||D.includes('importe')));
+  f.className='fila';b.className='sec';b.textContent='Corregir';b.onclick=()=>editar();if(x.dudas.length&&!x.visto){const o=document.createElement('button');o.textContent=x.codigo?'Está bien':'El código no se ve';o.onclick=()=>{x.visto=true;if(!x.codigo)x.ilegible=true;dib();cuenta()};f.append(o)}f.append(b);const e=document.createElement('p');e.className='ok';e.textContent=x.ilegible&&!x.cambios?'El código no se ve en el papel':x.cambios?'Corregido':x.visto?'Revisado':'';e.hidden=!e.textContent;r.replaceChildren(...x.img,g,e,f)};
+ const editar=()=>{const f=document.createElement('form'),C=[['codigo','Código',x.codigo],['cantidad','Cantidad',x.cantidad??''],['unitario','Precio',x.unitario==null?'':(x.unitario/100).toFixed(2).replace('.',',')],['importe','Importe',x.importe==null?'':(x.importe/100).toFixed(2).replace('.',',')]],I={};f.className='ed';for(const[k,n,v]of C){const l=document.createElement('label'),i=document.createElement('input');l.className='tx';i.type='text';i.autocomplete='off';i.autocapitalize=k==='codigo'?'characters':'off';i.spellcheck=false;if(k!=='codigo')i.inputMode='decimal';i.value=v;I[k]=i;l.append(n,i);f.append(l)}
+  const b=document.createElement('button');b.textContent='Guardar';f.append(b);f.onsubmit=e=>{e.preventDefault();const n={codigo:I.codigo.value.trim(),cantidad:+I.cantidad.value.replace(',','.')||null,unitario:aCent(I.unitario.value),importe:aCent(I.importe.value)};for(const k in n)if(n[k]!==x[k]){x.cambios=x.cambios||{};x.cambios[k]=[k in x.cambios?x.cambios[k][0]:x[k],n[k]];if(x.cambios[k][0]===n[k])delete x.cambios[k];x[k]=n[k]}if(x.cambios&&!Object.keys(x.cambios).length)x.cambios=null;x.visto=true;dib();cuenta()};r.replaceChildren(...x.img,f);I.codigo.focus({preventScroll:true})};
+ dib();return r}
+function cuenta(){const s=fa.items.reduce((a,x)=>a+(x.importe||0),0),q=fa.items.filter(x=>x.dudas.length&&!x.visto).length;$('tit').textContent=fa.items.length+(fa.items.length===1?' producto':' productos')+(q?', '+q+' para revisar':'');const p=$('sum');
+ const ok=fa.total&&Math.abs(s-fa.suma)<3;p.className=ok?'ok':'';p.textContent='Suman '+plata(s)+'. '+(ok?(fa.otros?'Con '+plata(fa.otros)+' de IVA u otros, coincide con el total impreso: '+plata(fa.total)+'.':'Coincide con el total impreso.'):fa.hayImportes?'No coincide con ningún total de la hoja: puede faltar algo.':'No encontré un total impreso para comparar.')}
+function mostrar(f,im){if(!f.items.length){nota('No encontré productos en la foto. Sacala más de cerca, derecha y con buena luz.');H.push({hora:Date.now(),error:'sin productos',tamano:foto.tamano,textos:f.textos});guardar();historia();return}
+ const c=document.createElement('canvas');c.width=im.w;c.height=im.h;c.getContext('2d').putImageData(new ImageData(im.data,im.w,im.h),0,0);fa={...f,seg:(performance.now()-inicio)/1000,nreal:null};for(const x of fa.items)x.img=tira(c,x.caja);c.width=c.height=1;
+ const D=fa.items.filter(x=>x.dudas.length),B=fa.items.filter(x=>!x.dudas.length);fa.dudosos=D.length;$('l1').replaceChildren(...D.map(renglon));$('l2').replaceChildren(...B.map(renglon));$('g1').hidden=!D.length;$('g2').hidden=!B.length;
+ $('cab').textContent=[f.numero&&'Número '+f.numero,f.fecha&&'Fecha '+f.fecha,f.vence&&'Vence '+f.vence].filter(Boolean).join(' · ');const A=[];if(f.cortada)A.push('La hoja quedó cortada en un borde de la foto: conviene repetirla.');if(f.fechaMal)A.push('El vencimiento quedó antes que la fecha: una de las dos está mal leída.');if(f.huecos&&f.huecos.length)A.push('Puede faltar un producto después del '+f.huecos.join(', del ')+'.');$('alerta').textContent=A.join(' ');$('alerta').hidden=!A.length;
+ $('preg').textContent='Contalos en el papel: ¿son '+f.items.length+'?';$('cuantos').hidden=false;$('real').hidden=true;$('nreal').value='';$('si').className='sec';$('no').className='sec';$('prov').value='';$('falta').textContent='';cuenta();$('res').hidden=false;nota('Leída en '+fa.seg.toFixed(0)+' segundos.');$('res').scrollIntoView({block:'start'})}
+$('si').onclick=()=>{fa.nreal=fa.items.length;$('real').hidden=true;$('si').className='';$('no').className='sec'};
+$('no').onclick=()=>{fa.nreal=null;$('real').hidden=false;$('no').className='';$('si').className='sec';$('nreal').focus()};
+$('nreal').oninput=e=>{const n=parseInt(e.target.value,10);fa.nreal=n>=0?n:null};
+$('fin').onclick=()=>{const q=fa.items.filter(x=>x.dudas.length&&!x.visto).length;if(q)return $('falta').textContent='Te '+(q===1?'queda 1':'quedan '+q)+' para revisar.';if(fa.nreal===null)return $('falta').textContent='Falta decir cuántos productos tiene la hoja.';
+ const cam=x=>x.cambios?Object.entries(x.cambios).map(([k,[a,b]])=>({k,a,b,avisado:x.dudas.length>0})):[];H.push({hora:Date.now(),prov:$('prov').value.trim(),n:fa.items.length,nreal:fa.nreal,dudosos:fa.dudosos,cambios:fa.items.flatMap(cam),ilegibles:fa.items.filter(x=>x.ilegible&&!x.codigo).length,seg:fa.seg,lectura:fa.ms/1000,tamano:foto.tamano,total:!!fa.total,fechaMal:fa.fechaMal});guardar();historia();fa=null;$('res').hidden=true;$('l1').replaceChildren();$('l2').replaceChildren();nota('Guardado. Podés probar con otra.');scrollTo(0,0);if(!tr)abrir()};
+$('tirar').onclick=()=>{if(!confirm('¿Descartar esta factura?'))return;fa=null;$('res').hidden=true;$('l1').replaceChildren();$('l2').replaceChildren();nota('Descartada. Podés probar con otra.')};
+const sin=h=>h.cambios.filter(c=>!c.avisado).length;
+const resumen=h=>h.error?'No se leyó ('+h.error+')':h.n+(h.nreal!==h.n?' de '+h.nreal:'')+' productos · '+h.dudosos+' señalados · '+h.cambios.length+(h.cambios.length===1?' dato corregido':' datos corregidos')+' · '+sin(h)+' sin aviso · '+(h.ilegibles?h.ilegibles+' ilegibles · ':'')+Math.round(h.seg)+' s';
+function historia(){const B=H.filter(h=>!h.error).length;$('th').textContent=B?B+(B===1?' factura probada':' facturas probadas'):'Todavía no probaste ninguna';$('compartir').hidden=$('borrar').hidden=!H.length;$('hist').replaceChildren(...[...H].reverse().map(h=>{const l=document.createElement('li'),s=document.createElement('small');s.textContent=resumen(h);l.append(h.error?'Intento fallido':h.prov||'Sin proveedor',s);return l}))}
+const val=(k,v)=>v==null||v===''?'nada':k==='unitario'||k==='importe'?plata(v):String(v);
+$('compartir').onclick=async()=>{const text=['PRUEBA DE FACTURAS, versión 1',navigator.userAgent,'',...H.map((h,i)=>[(i+1)+'. '+(h.prov||'Sin proveedor'),'   '+resumen(h)+(h.tamano?' · foto '+h.tamano:'')+(h.fechaMal?' · fecha mal leída':''),...(h.cambios||[]).map(c=>'   '+(c.avisado?'':'SIN AVISO ')+({codigo:'código',cantidad:'cantidad',unitario:'precio',importe:'importe'}[c.k])+': leyó '+val(c.k,c.a)+', es '+val(c.k,c.b))].join('\n'))].join('\n');try{if(navigator.share)return await navigator.share({text})}catch(e){if(e.name==='AbortError')return}try{await navigator.clipboard.writeText(text);nota('Copiado. Pegalo en un mensaje.')}catch{nota('No pude copiarlo. Sacá una captura de la lista.')}};
+$('borrar').onclick=()=>{if(!confirm('¿Borrar los resultados de esta prueba?'))return;H=[];try{localStorage.removeItem(K)}catch{}historia()};
+historia();abrir();
+}</script></body></html>
